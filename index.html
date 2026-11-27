@@ -143,6 +143,12 @@
     }
     .badge { background: var(--red); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
     .badge.ok { background: var(--green); color: #052e16; }
+    .tag-pill {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px;
+      border-radius: 6px; margin-left: 5px; vertical-align: middle;
+    }
+    .tag-svo { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .tag-mmk { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
     .note-banner {
       background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
@@ -307,6 +313,13 @@
         <button class="seg-btn active" onclick="setGlobalToggle('mmk', 'ALL')">Все</button>
         <button class="seg-btn" onclick="setGlobalToggle('mmk', 'Да')">ММК</button>
         <button class="seg-btn" onclick="setGlobalToggle('mmk', 'Нет')">Не ММК</button>
+      </div>
+
+      <div class="sb-quick-label">Обращения СВО</div>
+      <div class="seg-bar cols-3" id="sbSvoSeg">
+        <button class="seg-btn active" onclick="setGlobalToggle('svo', 'ALL')">Все</button>
+        <button class="seg-btn" onclick="setGlobalToggle('svo', 'Да')">СВО</button>
+        <button class="seg-btn" onclick="setGlobalToggle('svo', 'Нет')">Не СВО</button>
       </div>
 
       <div class="sb-quick-label">Смена</div>
@@ -486,7 +499,7 @@
           <div class="card">
             <h3 style="margin: 0 0 6px; font-size: 15px;">Импорт выгрузки Битрикс24</h3>
             <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.45;">
-              Выберите файл <b>deals.csv</b> (разделитель <code>;</code>). При импорте автоматически сохраняются только 17 аналитических колонок — пустые столбцы, ФИО умерших, адреса и комментарии отбрасываются.
+              Выберите файл <b>deals.csv</b> (разделитель <code>;</code>). При импорте автоматически сохраняются 18 аналитических колонок (включая обезличенный признак СВО) — пустые столбцы, ФИО умерших, адреса и комментарии отбрасываются.
             </p>
             <label style="font-size: 12px; color: var(--muted);">Режим загрузки:</label>
             <select id="uploadMode">
@@ -528,3 +541,4 @@
   <script src="./app.js"></script>
 </body>
 </html>
+<!-- END index.html -->
