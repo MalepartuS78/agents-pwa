@@ -112,6 +112,10 @@
       display: inline-block; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.55);
       color: #fbbf24; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 4px;
     }
+    .new-tag {
+      display: inline-block; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 4px;
+    }
     .date-row { display: flex; gap: 8px; margin-top: 8px; max-width: 440px; }
     .date-row input {
       flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text);
@@ -136,7 +140,7 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
       padding: 10px 12px; cursor: pointer; user-select: none;
     }
-    .acc-left { display: flex; align-items: center; gap: 8px; }
+    .acc-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .acc-chev { font-size: 12px; color: var(--muted); transition: transform 0.18s ease; }
     .acc-head.collapsed .acc-chev { transform: rotate(-90deg); }
     .acc-body.collapsed { display: none; }
@@ -181,13 +185,25 @@
       padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px;
     }
     .btn.secondary { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn.success { background: var(--green); color: #052e16; }
     .btn:disabled { opacity: 0.5; }
-    select, input[type="file"], input[type="password"], input[type="search"] {
+    select, input[type="file"], input[type="password"], input[type="search"], input[type="text"] {
       width: 100%; background: var(--card-alt); border: 1px solid var(--border); color: var(--text);
       padding: 9px 10px; border-radius: 10px; font-size: 14px; margin-top: 6px;
     }
     #pinInput { font-size: 16px; text-align: center; letter-spacing: 4px; }
     input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    /* РЕДАКТОР СОСТАВА КОМАНД */
+    .roster-list { max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .roster-row {
+      display: grid; grid-template-columns: 1fr minmax(150px, 195px); gap: 8px; align-items: center;
+      background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px;
+    }
+    .roster-row.unassigned { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.08); }
+    .roster-row.dirty { border-color: rgba(56, 189, 248, 0.65); }
+    .roster-row select { margin-top: 0; padding: 6px 8px; font-size: 12px; }
+    .add-row-grid { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
 
     .nav {
       position: fixed; bottom: 0; left: 0; right: 0;
@@ -305,6 +321,11 @@
       </div>
       <button class="btn secondary" style="margin-top:0;margin-bottom:8px;padding:8px;" onclick="resetGlobalFilters()">🔄 Сбросить фильтры</button>
 
+      <label class="chk-row" style="margin:6px 0 10px;padding:6px 8px;background:var(--card);border:1px solid var(--border);border-radius:10px;">
+        <input type="checkbox" id="sbShowDismissed" onchange="onToggleDismissed(this.checked)">
+        <span>Показать уволенных</span>
+      </label>
+
       <div class="sb-quick-label">Сегмент ММК</div>
       <div class="seg-bar cols-3" id="sbMmkSeg">
         <button class="seg-btn active" onclick="setGlobalToggle('mmk', 'ALL')">Все</button>
@@ -386,7 +407,7 @@
       <div class="header">
         <div class="header-top">
           <div>
-            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v2.0</span></h1>
+            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v3.0</span></h1>
             <div class="period-sub" id="periodLabel">Загрузка данных...</div>
           </div>
           <div class="header-actions">
@@ -414,6 +435,31 @@
         <!-- 1. ОБЗОР -->
         <div id="tab-overview" class="tab-pane active">
           <div class="kpi-grid" id="kpiGrid"></div>
+
+          <!-- ВЫГРУЗКА ПОДРОБНЫХ ОТЧЁТОВ (EXCEL + PDF С ВОДЯНЫМ ЗНАКОМ) -->
+          <div class="acc-head collapsed" onclick="toggleAcc('accReportsBox', this)">
+            <div class="acc-left"><span>📑 Подробный отчёт за период (Excel / PDF)</span></div>
+            <span class="acc-chev">▾</span>
+          </div>
+          <div class="acc-body collapsed" id="accReportsBox">
+            <div class="card">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">
+                Отчёт строится за выбранный период (<b><span id="repPeriodLbl">—</span></b>) с учётом активных фильтров (ММК, СВО, смена, нецелевые стадии).
+              </div>
+              <div class="seg-bar cols-3" id="repScopeSeg">
+                <button class="seg-btn active" onclick="setReportScope('all', this)">Все команды</button>
+                <button class="seg-btn" onclick="setReportScope('team', this)">По команде</button>
+                <button class="seg-btn" onclick="setReportScope('agent', this)">По агенту</button>
+              </div>
+              <div id="repEntityWrap" style="display:none;margin-bottom:6px;">
+                <select id="repEntitySelect"></select>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn secondary" onclick="exportDetailedExcel()">📥 Скачать Excel</button>
+                <button class="btn" onclick="openDetailedPdf()">📄 Скачать PDF</button>
+              </div>
+            </div>
+          </div>
 
           <div class="acc-head" onclick="toggleAcc('accDaily', this)">
             <div class="acc-left"><span>Динамика договоров и заявок</span></div>
@@ -448,6 +494,45 @@
 
         <!-- 2. КОМАНДЫ И АГЕНТЫ -->
         <div id="tab-teams" class="tab-pane">
+          <!-- УПРАВЛЕНИЕ СОСТАВОМ КОМАНД -->
+          <div class="acc-head collapsed" onclick="toggleAcc('accRosterEditor', this)">
+            <div class="acc-left">
+              <span>⚙️ Управление составом команд</span>
+              <span class="sb-head-meta" id="rosterNewBadge"></span>
+            </div>
+            <span class="acc-chev">▾</span>
+          </div>
+          <div class="acc-body collapsed" id="accRosterEditor">
+            <div class="card">
+              <div style="font-size:11px;color:var(--muted);line-height:1.4;margin-bottom:8px;">
+                Перевод между командами, добавление новичков и перевод ушедших в <b>«Уволенные»</b>. Изменения сохраняются в лист <code>teams</code> Google Таблицы.
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <input type="search" id="rosterSearch" placeholder="Поиск по фамилии..." oninput="renderRosterEditor()" style="margin-top:0;padding:7px 9px;font-size:12px;">
+                <select id="rosterTeamFilter" onchange="renderRosterEditor()" style="margin-top:0;padding:7px 9px;font-size:12px;"></select>
+              </div>
+              <div class="roster-list" id="rosterList"></div>
+
+              <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;">
+                <div style="font-size:11px;font-weight:700;color:var(--muted);">➕ Добавить нового агента</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">
+                  <input type="text" id="newAgentName" placeholder="Фамилия Имя Отчество" style="margin-top:0;padding:7px 9px;font-size:12px;">
+                  <select id="newAgentTeam" style="margin-top:0;padding:7px 9px;font-size:12px;"></select>
+                </div>
+                <button class="btn secondary" style="padding:8px;font-size:12px;" onclick="addRosterAgent()">Добавить в список</button>
+
+                <div style="font-size:11px;font-weight:700;color:var(--muted);margin-top:10px;">🏷 Создать новую команду</div>
+                <div class="add-row-grid">
+                  <input type="text" id="newTeamName" placeholder="Например: Команда Иванова" style="margin-top:0;padding:7px 9px;font-size:12px;">
+                  <button class="btn secondary" style="margin-top:0;padding:7px 12px;font-size:12px;width:auto;" onclick="addRosterTeamOption()">Добавить</button>
+                </div>
+              </div>
+
+              <button class="btn success" id="saveRosterBtn" onclick="saveRosterToServer()">💾 Сохранить состав команд</button>
+              <div id="rosterSaveStatus" style="font-size:12px;margin-top:8px;"></div>
+            </div>
+          </div>
+
           <div class="acc-head" onclick="toggleAcc('accTeamsList', this)">
             <div class="acc-left"><span>Сводка по командам</span><span class="sb-head-meta" id="teamsCountLbl"></span></div>
             <span class="acc-chev">▾</span>
