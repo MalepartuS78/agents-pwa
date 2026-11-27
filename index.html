@@ -108,6 +108,10 @@
       display: inline-block; background: var(--red); color: #fff; font-size: 10px;
       padding: 1px 6px; border-radius: 10px; margin-left: 4px; font-weight: 700;
     }
+    .svo-tag {
+      display: inline-block; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fbbf24; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 4px;
+    }
     .date-row { display: flex; gap: 8px; margin-top: 8px; max-width: 440px; }
     .date-row input {
       flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text);
@@ -143,12 +147,6 @@
     }
     .badge { background: var(--red); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
     .badge.ok { background: var(--green); color: #052e16; }
-    .tag-pill {
-      display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px;
-      border-radius: 6px; margin-left: 5px; vertical-align: middle;
-    }
-    .tag-svo { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); }
-    .tag-mmk { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
     .note-banner {
       background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
@@ -212,7 +210,6 @@
     .pin-logo { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(56, 189, 248, 0.2); }
     .loader { text-align: center; padding: 20px; color: var(--muted); font-size: 13px; display: none; }
 
-    /* МОДАЛКА УСТАНОВКИ НА iOS */
     #iosInstallModal {
       display: none; position: fixed; inset: 0; z-index: 120;
       background: rgba(2, 6, 23, 0.78); align-items: center; justify-content: center; padding: 20px;
@@ -389,7 +386,7 @@
       <div class="header">
         <div class="header-top">
           <div>
-            <h1>Агентская Аналитика</h1>
+            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v2.0</span></h1>
             <div class="period-sub" id="periodLabel">Загрузка данных...</div>
           </div>
           <div class="header-actions">
@@ -499,7 +496,7 @@
           <div class="card">
             <h3 style="margin: 0 0 6px; font-size: 15px;">Импорт выгрузки Битрикс24</h3>
             <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.45;">
-              Выберите файл <b>deals.csv</b> (разделитель <code>;</code>). При импорте автоматически сохраняются 18 аналитических колонок (включая обезличенный признак СВО) — пустые столбцы, ФИО умерших, адреса и комментарии отбрасываются.
+              Выберите файл <b>deals.csv</b> (разделитель <code>;</code>). При импорте автоматически сохраняются 18 аналитических колонок (включая автоопределение признака <b>СВО</b>) — пустые столбцы, ФИО умерших, адреса и комментарии отбрасываются.
             </p>
             <label style="font-size: 12px; color: var(--muted);">Режим загрузки:</label>
             <select id="uploadMode">
@@ -541,4 +538,3 @@
   <script src="./app.js"></script>
 </body>
 </html>
-<!-- END index.html -->

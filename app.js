@@ -20,6 +20,7 @@ let deferredInstallPrompt = null;
 let gFilters = {
   initialized: false,
   mmk: 'ALL',
+  svo: 'ALL',
   shift: 'ALL',
   teams: new Set(),
   agents: new Set(),
@@ -289,6 +290,7 @@ async function loadData(isAuthCheck) {
 function initOrSyncGlobalFilters(meta) {
   if (!gFilters.initialized) {
     gFilters.mmk = 'ALL';
+    gFilters.svo = 'ALL';
     gFilters.shift = 'ALL';
     gFilters.teams = new Set(meta.allTeams);
     gFilters.agents = new Set(meta.allAgents);
@@ -318,9 +320,13 @@ function setGlobalToggle(kind, val) {
 
 function syncQuickToggleButtons() {
   const mmkMap = ['ALL', 'Да', 'Нет'];
+  const svoMap = ['ALL', 'Да', 'Нет'];
   const shiftMap = ['ALL', 'День (08–22)', 'Ночь (22–08)'];
   document.querySelectorAll('#sbMmkSeg .seg-btn').forEach((btn, idx) => {
     btn.classList.toggle('active', mmkMap.at(idx) === gFilters.mmk);
+  });
+  document.querySelectorAll('#sbSvoSeg .seg-btn').forEach((btn, idx) => {
+    btn.classList.toggle('active', svoMap.at(idx) === gFilters.svo);
   });
   document.querySelectorAll('#sbShiftSeg .seg-btn').forEach((btn, idx) => {
     btn.classList.toggle('active', shiftMap.at(idx) === gFilters.shift);
@@ -363,6 +369,7 @@ function updateSidebarCounters() {
 
   let activeCnt = 0;
   if (gFilters.mmk !== 'ALL') activeCnt++;
+  if (gFilters.svo !== 'ALL') activeCnt++;
   if (gFilters.shift !== 'ALL') activeCnt++;
   if (gFilters.teams.size < tAll) activeCnt++;
   if (gFilters.agents.size < aAll) activeCnt++;
@@ -438,7 +445,9 @@ function calcAvg(arr) {
 }
 
 function matchesGlobalFilters(d) {
+  const svoVal = d.svo === 'Да' ? 'Да' : 'Нет';
   if (gFilters.mmk !== 'ALL' && d.mmk !== gFilters.mmk) return false;
+  if (gFilters.svo !== 'ALL' && svoVal !== gFilters.svo) return false;
   if (gFilters.shift !== 'ALL' && d.shift !== gFilters.shift) return false;
   if (!gFilters.teams.has(d.team)) return false;
   if (!gFilters.agents.has(d.agent)) return false;
@@ -451,11 +460,12 @@ function classifyDeal(d, ntLowSet) {
   const isNonTarget = ntLowSet.has(stLow);
   const isSuccess = !isNonTarget && (stLow.includes('договор') || stLow.includes('оформление'));
   const isLostComp = !isNonTarget && d.stage === 'Работают с конкурентами';
-  return { ...d, isNonTarget, isSuccess, isLostComp };
+  const svo = d.svo === 'Да' ? 'Да' : 'Нет';
+  return { ...d, svo, isNonTarget, isSuccess, isLostComp };
 }
 
 function calcKpiClient(list) {
-  let total = list.length, target = 0, nonTarget = 0, success = 0, lost = 0, inWork = 0;
+  let total = list.length, target = 0, nonTarget = 0, success = 0, lost = 0, inWork = 0, arrElig = 0;
   const arrList = [];
   list.forEach(r => {
     if (r.isNonTarget) nonTarget++;
@@ -465,13 +475,15 @@ function calcKpiClient(list) {
       else if (r.isLostComp) lost++;
       else inWork++;
     }
-    if (r.arrMin !== null && r.arrMin !== undefined) arrList.push(r.arrMin);
+    const hasArr = r.arrMin !== null && r.arrMin !== undefined;
+    if (hasArr) arrList.push(r.arrMin);
+    if (r.svo !== 'Да' || hasArr) arrElig++;
   });
   return {
     total, target, nonTarget, success, lost, inWork,
     conv: target > 0 ? +(success / target * 100).toFixed(1) : 0,
     medArr: calcMedian(arrList),
-    arrFillPct: total > 0 ? +(arrList.length / total * 100).toFixed(0) : 0
+    arrFillPct: arrElig > 0 ? Math.round(arrList.length / arrElig * 100) : null
   };
 }
 
@@ -509,8 +521,9 @@ function recomputeAndRenderAll() {
 
   const teamsObj = {}, agentsObj = {}, stagesMap = {}, dailyMap = {};
   deals.forEach(r => {
-    if (!teamsObj[r.team]) teamsObj[r.team] = { name: r.team, total: 0, target: 0, nonTarget: 0, success: 0, lost: 0, inWork: 0, arr: [] };
-    if (!agentsObj[r.agent]) agentsObj[r.agent] = { name: r.agent, team: r.team, total: 0, target: 0, nonTarget: 0, success: 0, lost: 0, inWork: 0, arr: [] };
+    if (!teamsObj[r.team]) teamsObj[r.team] = { name: r.team, total: 0, target: 0, nonTarget: 0, success: 0, lost: 0, inWork: 0, arr: [], arrElig: 0 };
+    if (!agentsObj[r.agent]) agentsObj[r.agent] = { name: r.agent, team: r.team, total: 0, target: 0, nonTarget: 0, success: 0, lost: 0, inWork: 0, arr: [], arrElig: 0 };
+    const hasArr = r.arrMin !== null && r.arrMin !== undefined;
     [teamsObj[r.team], agentsObj[r.agent]].forEach(b => {
       b.total++;
       if (r.isNonTarget) b.nonTarget++;
@@ -520,7 +533,8 @@ function recomputeAndRenderAll() {
         else if (r.isLostComp) b.lost++;
         else b.inWork++;
       }
-      if (r.arrMin !== null) b.arr.push(r.arrMin);
+      if (hasArr) b.arr.push(r.arrMin);
+      if (r.svo !== 'Да' || hasArr) b.arrElig++;
     });
 
     stagesMap[r.stage] = (stagesMap[r.stage] || 0) + 1;
@@ -535,9 +549,10 @@ function recomputeAndRenderAll() {
     success: g.success, lost: g.lost, inWork: g.inWork,
     conv: g.target > 0 ? +(g.success / g.target * 100).toFixed(1) : 0,
     medArr: calcMedian(g.arr),
-    arrFillPct: g.total > 0 ? Math.round(g.arr.length / g.total * 100) : 0
+    arrFillPct: g.arrElig > 0 ? Math.round(g.arr.length / g.arrElig * 100) : null
   })).sort((a, b) => b.success - a.success || b.conv - a.conv);
 
+  // Красные флаги (сделки СВО исключены из «Договор без района», так как груз из другого города)
   const nowTs = rawResponse.serverNowTs || Date.now();
   const stuckStages = new Set(['обработка диспетчером', 'предварительный контакт', 'требуют действия']);
   const flags = [];
@@ -556,7 +571,7 @@ function recomputeAndRenderAll() {
       flagCounts.noComp++;
       flags.push({ code: 'noComp', type: 'Потеря без конкурента', id: r.id, agent: r.agent, dispatcher: r.dispatcher, detail: 'Не указан конкурент', ymd: r.ymd });
     }
-    if (r.isSuccess && r.district === 'Не указан') {
+    if (r.isSuccess && r.svo !== 'Да' && r.district === 'Не указан') {
       flagCounts.noDist++;
       flags.push({ code: 'noDist', type: 'Договор без района', id: r.id, agent: r.agent, dispatcher: r.dispatcher, detail: 'Не указан район', ymd: r.ymd });
     }
@@ -585,6 +600,8 @@ function recomputeAndRenderAll() {
   const tags = [];
   if (gFilters.mmk === 'Да') tags.push('только ММК');
   if (gFilters.mmk === 'Нет') tags.push('Не ММК');
+  if (gFilters.svo === 'Да') tags.push('только СВО');
+  if (gFilters.svo === 'Нет') tags.push('Не СВО');
   if (gFilters.shift !== 'ALL') tags.push(gFilters.shift);
   const tagStr = tags.length ? ` · ${tags.join(', ')}` : '';
   document.getElementById('periodLabel').textContent =
@@ -611,13 +628,14 @@ function deltaHtml(cur, prev, suffix = '', invert = false) {
 }
 
 function renderKpi(k, p) {
+  const arrMeta = k.arrFillPct !== null ? ` (${k.arrFillPct}% зам.)` : '';
   document.getElementById('kpiGrid').innerHTML = `
     <div class="kpi-card"><div class="kpi-label">Всего заявок</div><div class="kpi-val">${k.total}</div>${deltaHtml(k.total, p.total)}</div>
     <div class="kpi-card"><div class="kpi-label">Целевые заявки</div><div class="kpi-val">${k.target}</div>${deltaHtml(k.target, p.target)}</div>
     <div class="kpi-card"><div class="kpi-label">Договоры (успех)</div><div class="kpi-val" style="color:var(--green)">${k.success}</div>${deltaHtml(k.success, p.success)}</div>
     <div class="kpi-card"><div class="kpi-label">Конверсия (цел.)</div><div class="kpi-val" style="color:var(--accent)">${k.conv}%</div>${deltaHtml(k.conv, p.conv, '%')}</div>
     <div class="kpi-card"><div class="kpi-label">Потери конкурентам</div><div class="kpi-val" style="color:var(--red)">${k.lost}</div>${deltaHtml(k.lost, p.lost, '', true)}</div>
-    <div class="kpi-card"><div class="kpi-label">Медиана доезда (${k.arrFillPct}% зам.)</div><div class="kpi-val">${k.medArr !== null ? k.medArr + ' м' : '—'}</div>${deltaHtml(k.medArr, p.medArr, ' м', true)}</div>
+    <div class="kpi-card"><div class="kpi-label">Медиана доезда${arrMeta}</div><div class="kpi-val">${k.medArr !== null ? k.medArr + ' м' : '—'}</div>${deltaHtml(k.medArr, p.medArr, ' м', true)}</div>
   `;
 }
 
@@ -691,7 +709,7 @@ function renderFlagsSection(flags, counts) {
       <div class="rf-num" style="color:${counts.noComp ? 'var(--red)' : 'var(--green)'}">${counts.noComp}</div>
     </div>
     <div class="rf-card ${activeFlagType === 'noDist' ? 'active' : ''}" onclick="selectFlagFilter(activeFlagType==='noDist'?'ALL':'noDist', true)">
-      <div class="rf-lbl">Договор без района</div>
+      <div class="rf-lbl">Договор без района (без СВО)</div>
       <div class="rf-num" style="color:${counts.noDist ? 'var(--red)' : 'var(--green)'}">${counts.noDist}</div>
     </div>
   `;
@@ -725,6 +743,7 @@ function renderFlagsSection(flags, counts) {
 
 /* ===== КОМАНДЫ И АГЕНТЫ ===== */
 function fillColorClass(pct) {
+  if (pct === null || pct === undefined) return 'neu';
   if (pct >= 65) return 'pos';
   if (pct >= 40) return 'warn';
   return 'neg';
@@ -742,7 +761,7 @@ function renderGroups(containerId, list, showTeam) {
         <div>
           <div class="team-name">${esc(g.name)}</div>
           <div style="font-size:11px; color:var(--muted);">
-            ${showTeam ? esc(g.team) + ' · ' : ''}Доезд: ${g.medArr !== null ? g.medArr + ' м' : '—'} · Замеров: <span class="${fillColorClass(g.arrFillPct)}"><b>${g.arrFillPct}%</b></span>
+            ${showTeam ? esc(g.team) + ' · ' : ''}Доезд: ${g.medArr !== null ? g.medArr + ' м' : '—'} · Замеров: <span class="${fillColorClass(g.arrFillPct)}"><b>${g.arrFillPct !== null ? g.arrFillPct + '%' : '—'}</b></span>
           </div>
         </div>
         <div class="team-conv">${g.conv}%</div>
@@ -772,12 +791,12 @@ function renderAggCards(list, showSpeed) {
   `).join('');
 }
 
-/* ===== ДИСПЕТЧЕРЫ ===== */
+/* ===== ДИСПЕТЧЕРЫ (БЕЗ ШТРАФА ЗА СВО В РАЙОНАХ И ЗАМЕРАХ ДОЕЗДА) ===== */
 function exportDispatchersExcel() {
   if (!lastDispRows || !lastDispRows.length) return;
-  const head = '<tr><th>Диспетчер</th><th>Заявок</th><th>Целевых</th><th>Договоры</th><th>Конверсия (%)</th><th>Потери</th><th>Без района (шт)</th><th>Без района (% дог)</th><th>Потери без конк.</th><th>Заполнен доезд (%)</th></tr>';
+  const head = '<tr><th>Диспетчер</th><th>Заявок</th><th>СВО</th><th>Целевых</th><th>Договоры</th><th>Конверсия (%)</th><th>Потери</th><th>Без района (шт, без СВО)</th><th>Без района (% дог)</th><th>Потери без конк.</th><th>Заполнен доезд (%, без СВО)</th></tr>';
   const body = lastDispRows.map(r =>
-    `<tr><td>${esc(r.name)}</td><td>${r.total}</td><td>${r.target}</td><td>${r.success}</td><td>${r.conv}</td><td>${r.lost}</td><td>${r.noDist}</td><td>${r.noDistPct}</td><td>${r.noComp}</td><td>${r.arrFillPct}</td></tr>`
+    `<tr><td>${esc(r.name)}</td><td>${r.total}</td><td>${r.svoCnt}</td><td>${r.target}</td><td>${r.success}</td><td>${r.conv}</td><td>${r.lost}</td><td>${r.noDist}</td><td>${r.noDistPct}</td><td>${r.noComp}</td><td>${r.arrFillPct !== null ? r.arrFillPct : '—'}</td></tr>`
   ).join('');
   const p = rawResponse ? rawResponse.period : { start: 'period', end: '' };
   downloadHtmlExcel(`dispatchers_${p.start}_${p.end}.xls`, head + body);
@@ -795,28 +814,34 @@ function renderDispatchersSlice() {
   deals.forEach(d => {
     const key = d.dispatcher || 'Не указан';
     if (!map[key]) {
-      map[key] = { name: key, total: 0, target: 0, success: 0, lost: 0, noDist: 0, noComp: 0, arrCnt: 0 };
+      map[key] = { name: key, total: 0, svoCnt: 0, target: 0, success: 0, succNonSvo: 0, lost: 0, noDist: 0, noComp: 0, arrCnt: 0, arrElig: 0 };
     }
     const g = map[key];
     g.total++;
+    if (d.svo === 'Да') g.svoCnt++;
     if (!d.isNonTarget) {
       g.target++;
       if (d.isSuccess) {
         g.success++;
-        if (d.district === 'Не указан') g.noDist++;
+        if (d.svo !== 'Да') {
+          g.succNonSvo++;
+          if (d.district === 'Не указан') g.noDist++;
+        }
       } else if (d.isLostComp) {
         g.lost++;
         if (d.competitor === 'Не указан') g.noComp++;
       }
     }
-    if (d.arrMin !== null && d.arrMin !== undefined) g.arrCnt++;
+    const hasArr = d.arrMin !== null && d.arrMin !== undefined;
+    if (hasArr) g.arrCnt++;
+    if (d.svo !== 'Да' || hasArr) g.arrElig++;
   });
 
   const rows = Object.values(map).map(g => ({
     ...g,
     conv: g.target > 0 ? +(g.success / g.target * 100).toFixed(1) : 0,
-    noDistPct: g.success > 0 ? +(g.noDist / g.success * 100).toFixed(1) : 0,
-    arrFillPct: g.total > 0 ? +(g.arrCnt / g.total * 100).toFixed(1) : 0
+    noDistPct: g.succNonSvo > 0 ? +(g.noDist / g.succNonSvo * 100).toFixed(1) : 0,
+    arrFillPct: g.arrElig > 0 ? +(g.arrCnt / g.arrElig * 100).toFixed(1) : null
   })).sort((a, b) => b.total - a.total);
 
   lastDispRows = rows;
@@ -830,7 +855,7 @@ function renderDispatchersSlice() {
       <td class="ct-cell" style="color:var(--accent);font-weight:700;">${r.conv}%</td>
       <td class="ct-cell ${distCls}" style="font-weight:700;">${r.noDistPct}% (${r.noDist})</td>
       <td class="ct-cell ${r.noComp > 0 ? 'neg' : 'zero'}">${r.noComp}</td>
-      <td class="ct-cell ${arrCls}" style="font-weight:700;">${r.arrFillPct}%</td>
+      <td class="ct-cell ${arrCls}" style="font-weight:700;">${r.arrFillPct !== null ? r.arrFillPct + '%' : '—'}</td>
     </tr>`;
   }).join('');
 
@@ -842,14 +867,14 @@ function renderDispatchersSlice() {
         <div class="team-header">
           <div>
             <div class="team-name">${esc(r.name)}</div>
-            <div style="font-size:11px;color:var(--muted);">Заявок: ${r.total} (цел. ${r.target}) · Договоры: ${r.success} · Потери: ${r.lost}</div>
+            <div style="font-size:11px;color:var(--muted);">Заявок: ${r.total} (СВО: ${r.svoCnt}) · Договоры: ${r.success} · Потери: ${r.lost}</div>
           </div>
           <div class="team-conv">${r.conv}%</div>
         </div>
         <div class="metrics-line">
           <div class="m-box"><span>Без района</span><strong class="${distCls}">${r.noDistPct}% (${r.noDist})</strong></div>
           <div class="m-box"><span>Без конк.</span><strong class="${r.noComp > 0 ? 'neg' : 'pos'}">${r.noComp}</strong></div>
-          <div class="m-box"><span>Замер доезда</span><strong class="${arrCls}">${r.arrFillPct}%</strong></div>
+          <div class="m-box"><span>Замер доезда</span><strong class="${arrCls}">${r.arrFillPct !== null ? r.arrFillPct + '%' : '—'}</strong></div>
           <div class="m-box"><span>Договоры</span><strong style="color:var(--green)">${r.success}</strong></div>
         </div>
       </div>
@@ -858,7 +883,7 @@ function renderDispatchersSlice() {
 
   box.innerHTML = `
     <div class="note-banner">
-      ℹ️ Контроль качества ведения CRM по сменам диспетчеров: доля договоров без указанного района, потери без конкурента и дисциплина фиксации времени доезда.
+      ℹ️ Контроль качества ведения CRM по сменам диспетчеров. Заявки <b>СВО</b> исключены из расчёта пропусков района и незаполненных замеров доезда.
     </div>
     <div class="acc-head" onclick="toggleAcc('accDispTable', this)">
       <div class="acc-left"><span>👩‍💻 Сводная таблица диспетчеров</span><span class="sb-head-meta">${rows.length} чел.</span></div>
@@ -1024,9 +1049,9 @@ function onSpeedThrInput(val) {
 
 function exportSpeedExcel() {
   if (!lastSpeedRows || !lastSpeedRows.length) return;
-  const head = `<tr><th>Агент</th><th>Команда</th><th>Всего заявок</th><th>Замеров (%)</th><th>Операт. выездов (<= ${speedMaxThr} м)</th><th>Мед. доезд (мин)</th><th>Макс. доезд (мин)</th></tr>`;
+  const head = `<tr><th>Агент</th><th>Команда</th><th>Всего заявок</th><th>Заявок к замеру (без СВО)</th><th>Замеров (%)</th><th>Операт. выездов (<= ${speedMaxThr} м)</th><th>Мед. доезд (мин)</th><th>Макс. доезд (мин)</th></tr>`;
   const body = lastSpeedRows.map(r =>
-    `<tr><td>${esc(r.name)}</td><td>${esc(r.team)}</td><td>${r.total}</td><td>${r.fillPct}</td><td>${r.fastCnt}</td><td>${r.medArr !== null ? r.medArr : '—'}</td><td>${r.maxArr !== null ? r.maxArr : '—'}</td></tr>`
+    `<tr><td>${esc(r.name)}</td><td>${esc(r.team)}</td><td>${r.total}</td><td>${r.eligCnt}</td><td>${r.fillPct !== null ? r.fillPct : '—'}</td><td>${r.fastCnt}</td><td>${r.medArr !== null ? r.medArr : '—'}</td><td>${r.maxArr !== null ? r.maxArr : '—'}</td></tr>`
   ).join('');
   const p = rawResponse ? rawResponse.period : { start: 'period', end: '' };
   downloadHtmlExcel(`speed_${p.start}_${p.end}.xls`, head + body);
@@ -1040,26 +1065,29 @@ function renderSpeedDynamicPart() {
   const agMap = {};
   deals.forEach(d => {
     if (!agMap[d.agent]) {
-      agMap[d.agent] = { name: d.agent, team: d.team, total: 0, validCnt: 0, fastArr: [] };
+      agMap[d.agent] = { name: d.agent, team: d.team, total: 0, eligCnt: 0, validCnt: 0, fastArr: [] };
     }
     const g = agMap[d.agent];
     g.total++;
-    if (d.arrMin !== null && d.arrMin !== undefined) {
+    const hasArr = d.arrMin !== null && d.arrMin !== undefined;
+    if (hasArr) {
       g.validCnt++;
       if (d.arrMin <= speedMaxThr) g.fastArr.push(d.arrMin);
     }
+    if (d.svo !== 'Да' || hasArr) g.eligCnt++;
   });
 
   const rows = Object.values(agMap).map(g => ({
     name: g.name,
     team: g.team,
     total: g.total,
+    eligCnt: g.eligCnt,
     validCnt: g.validCnt,
-    fillPct: g.total > 0 ? Math.round(g.validCnt / g.total * 100) : 0,
+    fillPct: g.eligCnt > 0 ? Math.round(g.validCnt / g.eligCnt * 100) : null,
     fastCnt: g.fastArr.length,
     medArr: calcMedian(g.fastArr),
     maxArr: g.fastArr.length ? Math.max(...g.fastArr) : null
-  })).sort((a, b) => (a.medArr ?? 9999) - (b.medArr ?? 9999) || b.fillPct - a.fillPct);
+  })).sort((a, b) => (a.medArr ?? 9999) - (b.medArr ?? 9999) || (b.fillPct ?? -1) - (a.fillPct ?? -1));
 
   lastSpeedRows = rows;
 
@@ -1068,7 +1096,7 @@ function renderSpeedDynamicPart() {
       <th class="hm-sticky" title="${esc(r.name)}">${esc(r.name)}</th>
       <td class="ct-cell" style="color:var(--accent);font-weight:700;">${r.medArr !== null ? r.medArr + ' м' : '—'}</td>
       <td class="ct-cell">${r.fastCnt}</td>
-      <td class="ct-cell ${fillColorClass(r.fillPct)}" style="font-weight:700;">${r.fillPct}% (${r.validCnt}/${r.total})</td>
+      <td class="ct-cell ${fillColorClass(r.fillPct)}" style="font-weight:700;">${r.fillPct !== null ? r.fillPct + '% (' + r.validCnt + '/' + r.eligCnt + ')' : '—'}</td>
       <td class="ct-cell" style="color:var(--muted);">${r.maxArr !== null ? r.maxArr + ' м' : '—'}</td>
     </tr>
   `).join('');
@@ -1100,7 +1128,7 @@ function renderSpeedDynamicPart() {
                 <th class="hm-sticky">Агент</th>
                 <th>Мед. доезд</th>
                 <th>Операт.</th>
-                <th>Заполнено замеров</th>
+                <th>Замеры (без СВО)</th>
                 <th>Макс.</th>
               </tr>
             </thead>
@@ -1133,7 +1161,11 @@ function renderSpeedSlice() {
   const bMap = {};
   bucketOrder.forEach(k => { bMap[k] = { name: k, total: 0, target: 0, success: 0, lost: 0 }; });
 
-  deals.forEach(d => {
+  const speedDeals = gFilters.svo === 'Да'
+    ? deals
+    : deals.filter(d => d.svo !== 'Да' || (d.arrMin !== null && d.arrMin !== undefined));
+
+  speedDeals.forEach(d => {
     const k = getSpeedBucket(d.arrMin);
     const b = bMap[k];
     if (!b) return;
@@ -1196,6 +1228,7 @@ const DIMS_LIST = [
   { key: 'competitor', label: 'Конкурент' },
   { key: 'entryType', label: 'Канал поступления' },
   { key: 'mmk', label: 'ММК (Да / Нет)' },
+  { key: 'svo', label: 'СВО (Да / Нет)' },
   { key: 'shift', label: 'Смена (День / Ночь)' },
   { key: 'speedBucket', label: 'Скорость доезда (интервал)' },
   { key: 'hospital', label: 'Больница' },
@@ -1226,7 +1259,8 @@ function getDimVal(d, dim) {
   return d[dim] || 'Не указано';
 }
 
-function isEmptyDimVal(v) {
+function isEmptyDimVal(v, dim) {
+  if (dim === 'mmk' || dim === 'svo') return false;
   return v === 'Не указан' || v === 'Не указана' || v === 'Не указано' || v === 'Нет' || v === 'Нет замера (00:00)';
 }
 
@@ -1281,6 +1315,8 @@ function getHeatCellStyle(val, maxVal, palette) {
 function applyBuilderPreset(p) {
   if (p === 'agent_comp') {
     bState = { g1: 'agent', g2: 'competitor', fDist: 'ALL', fOut: 'ALL', sort: 'total', hmMetric: 'total', hideEmpty: true };
+  } else if (p === 'agent_svo') {
+    bState = { g1: 'agent', g2: 'svo', fDist: 'ALL', fOut: 'ALL', sort: 'total', hmMetric: 'total', hideEmpty: false };
   } else if (p === 'dept_comp') {
     bState = { g1: 'hospitalDept', g2: 'competitor', fDist: 'ALL', fOut: 'ALL', sort: 'total', hmMetric: 'total', hideEmpty: true };
   } else if (p === 'dist_comp') {
@@ -1330,6 +1366,7 @@ function renderBuilder() {
   box.innerHTML = `
     <div class="presets" style="padding-top:0;margin-bottom:8px;">
       <button class="chip" onclick="applyBuilderPreset('agent_comp')">🔥 Агент × Конкурент</button>
+      <button class="chip" onclick="applyBuilderPreset('agent_svo')">🔥 Агент × СВО</button>
       <button class="chip" onclick="applyBuilderPreset('dept_comp')">🔥 Отделение × Конкурент</button>
       <button class="chip" onclick="applyBuilderPreset('dist_comp')">🔥 Район × Конкурент</button>
       <button class="chip" onclick="applyBuilderPreset('agent_dist')">🔥 Агент × Район</button>
@@ -1432,7 +1469,7 @@ function exportCrossTableExcel() {
 function renderMatrixAndHeatmap(list) {
   const out = document.getElementById('builderOut');
   const filtered = bState.hideEmpty
-    ? list.filter(d => !isEmptyDimVal(getDimVal(d, bState.g1)) && !isEmptyDimVal(getDimVal(d, bState.g2)))
+    ? list.filter(d => !isEmptyDimVal(getDimVal(d, bState.g1), bState.g1) && !isEmptyDimVal(getDimVal(d, bState.g2), bState.g2))
     : list;
 
   if (!filtered.length) {
@@ -1630,7 +1667,7 @@ function renderBuilderResults() {
   }
 
   const filtered = bState.hideEmpty
-    ? list.filter(d => !isEmptyDimVal(getDimVal(d, bState.g1)))
+    ? list.filter(d => !isEmptyDimVal(getDimVal(d, bState.g1), bState.g1))
     : list;
 
   const groups = {};
@@ -1699,14 +1736,16 @@ function renderDealsList() {
         d.entryType.toLowerCase().includes(q) ||
         d.hospitalDept.toLowerCase().includes(q) ||
         d.crew.toLowerCase().includes(q) ||
-        d.competitor.toLowerCase().includes(q)
+        d.competitor.toLowerCase().includes(q) ||
+        (d.svo === 'Да' && 'сво'.includes(q)) ||
+        (d.mmk === 'Да' && 'ммк'.includes(q))
       )
     : all;
   const list = filtered.slice(0, 150);
   out.innerHTML = `<div class="section-title">Показано: ${list.length} из ${filtered.length}</div>` +
     (list.length ? list.map(d => `
       <div class="card">
-        <div class="flag-top"><span>#${esc(d.id)} · ${esc(d.ymd)} (${esc(d.weekday)}, ${esc(d.hour)})</span><span>${esc(d.agent)}</span></div>
+        <div class="flag-top"><span>#${esc(d.id)} · ${esc(d.ymd)} (${esc(d.weekday)}, ${esc(d.hour)})${d.svo === 'Да' ? '<span class="svo-tag">СВО</span>' : ''}</span><span>${esc(d.agent)}</span></div>
         <div class="flag-sub"><b>${esc(d.stage)}</b> · ${esc(d.district)}${d.mmk === 'Да' ? ' · <b style="color:var(--accent)">ММК</b>' : ''}</div>
         <div class="flag-sub">Вход: ${esc(d.entryType)}${d.arrMin !== null ? ' · Доезд: ' + d.arrMin + ' м' : ''} · Дисп.: ${esc(d.dispatcher)}</div>
         ${d.hospitalDept !== 'Не указано' || d.crew !== 'Не указана' ? `<div class="flag-sub">${d.hospitalDept !== 'Не указано' ? 'Отд.: ' + esc(d.hospitalDept) : ''}${d.hospitalDept !== 'Не указано' && d.crew !== 'Не указана' ? ' · ' : ''}${d.crew !== 'Не указана' ? 'Вывозка: ' + esc(d.crew) : ''}</div>` : ''}
@@ -1773,7 +1812,7 @@ function renderSlice(name) {
     `;
   } else if (name === 'deals') {
     box.innerHTML = `
-      <input type="search" placeholder="Поиск по ID, агенту, диспетчеру, району, отделению..." value="${esc(dealsQuery)}" oninput="onDealsSearch(this.value)" style="margin-top:0;margin-bottom:8px;">
+      <input type="search" placeholder="Поиск по ID, агенту, диспетчеру, району, СВО, ММК..." value="${esc(dealsQuery)}" oninput="onDealsSearch(this.value)" style="margin-top:0;margin-bottom:8px;">
       <div id="dealsListOut"></div>
     `;
     renderDealsList();
@@ -1804,8 +1843,9 @@ function uploadCsv() {
         return;
       }
       const extra = res.updated !== undefined ? ` (обновлено: ${res.updated}, добавлено: ${res.added}, всего: ${res.totalRows})` : '';
+      const svoInfo = res.svoCount !== undefined ? ` · СВО: ${res.svoCount}` : '';
       const colsInfo = res.keptCols ? ` · Колонок: ${res.keptCols} из ${res.sourceCols}` : '';
-      status.innerHTML = `<span style="color:var(--green)">Готово! ${esc(res.mode)}: ${res.count} строк${extra}${colsInfo}</span>`;
+      status.innerHTML = `<span style="color:var(--green)">Готово! ${esc(res.mode)}: ${res.count} строк${extra}${svoInfo}${colsInfo}</span>`;
       gFilters.initialized = false;
       loadData();
     } catch (err) {
