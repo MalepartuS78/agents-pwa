@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Агентская Аналитика</title>
+
+  <!-- PWA / Android -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f172a">
+
+  <!-- iOS (Apple) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Агентская Аналитика">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --card-alt: #273549;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+      --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --border: #334155;
+      --sidebar-w: 280px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      padding-bottom: calc(76px + var(--safe-bottom));
+    }
+    .app-shell { display: flex; min-height: 100vh; }
+
+    /* ЛЕВАЯ ПАНЕЛЬ ФИЛЬТРОВ */
+    .sidebar {
+      width: var(--sidebar-w); flex-shrink: 0; background: #131c2e;
+      border-right: 1px solid var(--border);
+      padding: calc(14px + var(--safe-top)) 12px calc(90px + var(--safe-bottom));
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 60;
+      overflow-y: auto; transform: translateX(-100%); transition: transform 0.22s ease;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 55;
+    }
+    .sidebar-backdrop.open { display: block; }
+    .sb-top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .sb-top h3 { margin: 0; font-size: 15px; }
+    .sb-quick-label { font-size: 11px; color: var(--muted); margin: 8px 0 4px; font-weight: 600; }
+    .sb-block {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 10px; overflow: hidden;
+    }
+    .sb-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 10px; font-size: 12px; font-weight: 700; cursor: pointer; user-select: none;
+    }
+    .sb-head-meta { font-size: 11px; color: var(--accent); font-weight: 600; }
+    .sb-body { padding: 0 10px 10px; border-top: 1px solid var(--border); }
+    .sb-body.collapsed { display: none; }
+    .sb-actions { display: flex; gap: 6px; margin: 8px 0 6px; }
+    .sb-mini-btn {
+      flex: 1; background: var(--card-alt); border: 1px solid var(--border); color: var(--text);
+      padding: 4px 6px; border-radius: 7px; font-size: 11px; cursor: pointer;
+    }
+    .sb-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .sb-item {
+      display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 7px;
+      font-size: 11px; cursor: pointer; user-select: none; background: rgba(15, 23, 42, 0.45);
+    }
+    .sb-item input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); flex-shrink: 0; }
+    .sb-item.nt-pill.checked { background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(239, 68, 68, 0.5); }
+    .sb-item.nt-pill input { accent-color: var(--red); }
+
+    @media (min-width: 920px) {
+      .sidebar { position: sticky; top: 0; height: 100vh; transform: none; z-index: 25; }
+      body.sidebar-hidden .sidebar { display: none; }
+      .sidebar-backdrop { display: none !important; }
+      .sb-close-mobile { display: none; }
+    }
+
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    .header {
+      position: sticky; top: 0; z-index: 20; background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
+      padding: calc(12px + var(--safe-top)) 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .header h1 { font-size: 17px; margin: 0; font-weight: 700; }
+    .period-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .presets { display: flex; gap: 6px; overflow-x: auto; padding-top: 10px; scrollbar-width: none; }
+    .presets::-webkit-scrollbar { display: none; }
+    .chip {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 16px; font-size: 12px; white-space: nowrap; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+    .chip.install-btn { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.55); color: #86efac; font-weight: 600; }
+    .filter-badge {
+      display: inline-block; background: var(--red); color: #fff; font-size: 10px;
+      padding: 1px 6px; border-radius: 10px; margin-left: 4px; font-weight: 700;
+    }
+    .date-row { display: flex; gap: 8px; margin-top: 8px; max-width: 440px; }
+    .date-row input {
+      flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 8px; border-radius: 8px; font-size: 12px;
+    }
+    .container { padding: 12px 14px; width: 100%; max-width: 1180px; margin: 0 auto; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    @media (min-width: 720px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 1080px) { .kpi-grid { grid-template-columns: repeat(6, 1fr); } }
+    .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .kpi-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: 22px; font-weight: 700; }
+    .kpi-delta { font-size: 11px; margin-top: 4px; }
+    .pos { color: var(--green); } .neg { color: var(--red); } .neu { color: var(--muted); } .warn { color: var(--amber); }
+
+    .acc-head {
+      font-size: 14px; font-weight: 700; margin: 14px 0 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; cursor: pointer; user-select: none;
+    }
+    .acc-left { display: flex; align-items: center; gap: 8px; }
+    .acc-chev { font-size: 12px; color: var(--muted); transition: transform 0.18s ease; }
+    .acc-head.collapsed .acc-chev { transform: rotate(-90deg); }
+    .acc-body.collapsed { display: none; }
+
+    .section-title {
+      font-size: 14px; font-weight: 700; margin: 16px 0 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .badge { background: var(--red); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+    .badge.ok { background: var(--green); color: #052e16; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .note-banner {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
+      color: var(--muted); border-radius: 10px; padding: 8px 10px; font-size: 11px; margin-bottom: 10px; line-height: 1.4;
+    }
+
+    .rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    @media (min-width: 720px) { .rf-grid { grid-template-columns: repeat(4, 1fr); } }
+    .rf-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+      cursor: pointer; transition: border-color 0.15s;
+    }
+    .rf-card.active { border-color: var(--red); background: rgba(239, 68, 68, 0.12); }
+    .rf-lbl { font-size: 10px; color: var(--muted); }
+    .rf-num { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .flag-item { border-left: 3px solid var(--red); padding-left: 10px; margin-bottom: 10px; }
+    .flag-item:last-child { margin-bottom: 0; }
+    .flag-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; }
+    .flag-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .team-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .team-name { font-weight: 700; font-size: 14px; }
+    .team-conv { font-weight: 700; color: var(--accent); font-size: 14px; white-space: nowrap; }
+    .metrics-line {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      background: var(--card-alt); border-radius: 8px; padding: 8px 6px; text-align: center;
+    }
+    .m-box span { display: block; font-size: 10px; color: var(--muted); }
+    .m-box strong { font-size: 13px; }
+    .btn {
+      width: 100%; background: var(--accent); color: #0f172a; border: none; border-radius: 10px;
+      padding: 11px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px;
+    }
+    .btn.secondary { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn:disabled { opacity: 0.5; }
+    select, input[type="file"], input[type="password"], input[type="search"] {
+      width: 100%; background: var(--card-alt); border: 1px solid var(--border); color: var(--text);
+      padding: 9px 10px; border-radius: 10px; font-size: 14px; margin-top: 6px;
+    }
+    #pinInput { font-size: 16px; text-align: center; letter-spacing: 4px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(64px + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: var(--card); border-top: 1px solid var(--border); display: flex; z-index: 30;
+    }
+    .nav-btn {
+      flex: 1; background: none; border: none; color: var(--muted); font-size: 11px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--accent); font-weight: 600; }
+    .nav-icon { font-size: 18px; }
+
+    #pinScreen {
+      position: fixed; inset: 0; background: var(--bg); z-index: 100;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .pin-box { width: 100%; max-width: 320px; background: var(--card); padding: 24px; border-radius: 18px; text-align: center; }
+    .pin-logo { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(56, 189, 248, 0.2); }
+    .loader { text-align: center; padding: 20px; color: var(--muted); font-size: 13px; display: none; }
+
+    /* МОДАЛКА УСТАНОВКИ НА iOS */
+    #iosInstallModal {
+      display: none; position: fixed; inset: 0; z-index: 120;
+      background: rgba(2, 6, 23, 0.78); align-items: center; justify-content: center; padding: 20px;
+    }
+    #iosInstallModal.open { display: flex; }
+    .ios-box {
+      width: 100%; max-width: 340px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; font-size: 13px; line-height: 1.5;
+    }
+
+    .seg-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--card-alt); padding: 3px; border-radius: 9px; margin-bottom: 8px;
+    }
+    .seg-bar.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 6px 6px; border-radius: 7px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .seg-btn.active { background: var(--accent); color: #0f172a; }
+    .chk-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 8px;
+      font-size: 12px; color: var(--text); cursor: pointer; user-select: none;
+    }
+    .chk-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+    .hm-legend {
+      display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 8px;
+    }
+    .hm-bar { flex: 1; height: 10px; border-radius: 5px; }
+    .hm-bar.reds { background: linear-gradient(90deg, #fff5f0, #fcbba1, #fb6a4a, #cb181d, #67000d); }
+    .hm-bar.greens { background: linear-gradient(90deg, #dcfce7, #86efac, #22c55e, #15803d, #14532d); }
+    .hm-wrap {
+      overflow: auto; max-height: 66vh; border: 1px solid var(--border);
+      border-radius: 10px; background: #131c2e;
+    }
+    .hm-table { border-collapse: separate; border-spacing: 2px; width: 100%; font-size: 11px; }
+    .hm-table th, .hm-table td { padding: 6px 8px; text-align: center; white-space: nowrap; border-radius: 4px; }
+    .hm-table thead th {
+      position: sticky; top: 0; z-index: 3; background: var(--card-alt);
+      color: var(--text); font-weight: 600; font-size: 10px;
+    }
+    .hm-table th.hm-sticky {
+      position: sticky; left: 0; z-index: 2; background: var(--card);
+      text-align: left; max-width: 185px; overflow: hidden; text-overflow: ellipsis;
+      color: var(--text); font-weight: 600;
+    }
+    .hm-table thead th.hm-sticky { z-index: 4; background: var(--card-alt); }
+    .hm-cell { cursor: pointer; transition: opacity 0.12s; min-width: 46px; }
+    .hm-cell:active { opacity: 0.75; }
+    .ct-cell { background: #192438; color: var(--text); cursor: pointer; min-width: 46px; }
+    .ct-cell.zero { color: #475569; }
+    .hm-tot { background: var(--card-alt); color: var(--accent); font-weight: 700; }
+    .hm-detail {
+      margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+      background: var(--card-alt); font-size: 11px; color: var(--text); line-height: 1.45;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="pinScreen">
+    <div class="pin-box">
+      <img src="./icon-192.png" alt="Агентская Аналитика" class="pin-logo">
+      <h2 style="margin: 0 0 6px; font-size: 18px;">Агентская Аналитика</h2>
+      <p style="margin: 0 0 16px; font-size: 12px; color: var(--muted);">Введите PIN-код доступа</p>
+      <input type="password" id="pinInput" inputmode="numeric" placeholder="••••" maxlength="10" onkeydown="if(event.key==='Enter') unlock()">
+      <button class="btn" onclick="unlock()">Войти</button>
+      <div id="pinErr" style="color: var(--red); font-size: 12px; margin-top: 10px;"></div>
+    </div>
+  </div>
+
+  <div id="iosInstallModal" onclick="if(event.target===this) closeIosModal()">
+    <div class="ios-box">
+      <h3 style="margin: 0 0 8px; font-size: 15px;">Установка на iPhone / iPad</h3>
+      <p style="margin: 0 0 8px; color: var(--muted);">Откройте этот адрес в браузере <b>Safari</b>:</p>
+      <ol style="margin: 0 0 12px; padding-left: 18px;">
+        <li>Нажмите кнопку <b>«Поделиться»</b> (квадрат со стрелкой вверх внизу экрана).</li>
+        <li>Пролистайте вниз и выберите <b>«На экран „Домой“»</b>.</li>
+        <li>Нажмите <b>«Добавить»</b> в правом верхнем углу.</li>
+      </ol>
+      <button class="btn" onclick="closeIosModal()">Понятно</button>
+    </div>
+  </div>
+
+  <div class="sidebar-backdrop" id="sbBackdrop" onclick="toggleSidebar(false)"></div>
+
+  <div class="app-shell">
+    <!-- ЛЕВАЯ ПАНЕЛЬ ФИЛЬТРОВ -->
+    <aside class="sidebar" id="filterSidebar">
+      <div class="sb-top">
+        <h3>🎛 Фильтры</h3>
+        <button class="chip sb-close-mobile" onclick="toggleSidebar(false)">✕</button>
+      </div>
+      <button class="btn secondary" style="margin-top:0;margin-bottom:8px;padding:8px;" onclick="resetGlobalFilters()">🔄 Сбросить фильтры</button>
+
+      <div class="sb-quick-label">Сегмент ММК</div>
+      <div class="seg-bar cols-3" id="sbMmkSeg">
+        <button class="seg-btn active" onclick="setGlobalToggle('mmk', 'ALL')">Все</button>
+        <button class="seg-btn" onclick="setGlobalToggle('mmk', 'Да')">ММК</button>
+        <button class="seg-btn" onclick="setGlobalToggle('mmk', 'Нет')">Не ММК</button>
+      </div>
+
+      <div class="sb-quick-label">Смена</div>
+      <div class="seg-bar cols-3" id="sbShiftSeg">
+        <button class="seg-btn active" onclick="setGlobalToggle('shift', 'ALL')">Все</button>
+        <button class="seg-btn" onclick="setGlobalToggle('shift', 'День (08–22)')">День</button>
+        <button class="seg-btn" onclick="setGlobalToggle('shift', 'Ночь (22–08)')">Ночь</button>
+      </div>
+
+      <div class="sb-block">
+        <div class="sb-head" onclick="toggleSbBlock('sbTeamsBody')">
+          <span>Команда</span>
+          <span class="sb-head-meta" id="sbTeamsCount">Все</span>
+        </div>
+        <div class="sb-body" id="sbTeamsBody">
+          <div class="sb-actions">
+            <button class="sb-mini-btn" onclick="setAllFilter('teams', true)">Выбрать все</button>
+            <button class="sb-mini-btn" onclick="setAllFilter('teams', false)">Снять все</button>
+          </div>
+          <div class="sb-list" id="sbTeamsList"></div>
+        </div>
+      </div>
+
+      <div class="sb-block">
+        <div class="sb-head" onclick="toggleSbBlock('sbAgentsBody')">
+          <span>Агент</span>
+          <span class="sb-head-meta" id="sbAgentsCount">Все</span>
+        </div>
+        <div class="sb-body" id="sbAgentsBody">
+          <input type="search" id="sbAgentSearch" placeholder="Поиск агента..." oninput="renderSidebarAgents()" style="padding:6px 8px;font-size:12px;margin-top:6px;">
+          <div class="sb-actions">
+            <button class="sb-mini-btn" onclick="setAllFilter('agents', true)">Выбрать все</button>
+            <button class="sb-mini-btn" onclick="setAllFilter('agents', false)">Снять все</button>
+          </div>
+          <div class="sb-list" id="sbAgentsList"></div>
+        </div>
+      </div>
+
+      <div class="sb-block">
+        <div class="sb-head" onclick="toggleSbBlock('sbDispBody')">
+          <span>Диспетчер</span>
+          <span class="sb-head-meta" id="sbDispCount">Все</span>
+        </div>
+        <div class="sb-body collapsed" id="sbDispBody">
+          <div class="sb-actions">
+            <button class="sb-mini-btn" onclick="setAllFilter('dispatchers', true)">Выбрать все</button>
+            <button class="sb-mini-btn" onclick="setAllFilter('dispatchers', false)">Снять все</button>
+          </div>
+          <div class="sb-list" id="sbDispList"></div>
+        </div>
+      </div>
+
+      <div class="sb-block">
+        <div class="sb-head" onclick="toggleSbBlock('sbNtBody')">
+          <span>Нецелевые стадии</span>
+          <span class="sb-head-meta" id="sbNtCount">0</span>
+        </div>
+        <div class="sb-body" id="sbNtBody">
+          <div style="font-size:10px;color:var(--muted);margin-top:6px;">Отмеченные стадии не влияют на конверсию:</div>
+          <div class="sb-list" id="sbNtList"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ОСНОВНАЯ ЧАСТЬ -->
+    <div class="main-col">
+      <div class="header">
+        <div class="header-top">
+          <div>
+            <h1>Агентская Аналитика</h1>
+            <div class="period-sub" id="periodLabel">Загрузка данных...</div>
+          </div>
+          <div class="header-actions">
+            <button class="chip install-btn" id="installPwaBtn" style="display:none;" onclick="onInstallPwaClick()">📲 Установить</button>
+            <button class="chip" id="filterToggleBtn" onclick="toggleSidebar()">🎛 Фильтры<span class="filter-badge" id="activeFilterBadge" style="display:none;">0</span></button>
+            <button class="chip" onclick="loadData()" title="Обновить">↻</button>
+            <button class="chip" onclick="lockApp()" title="Заблокировать">🔒</button>
+          </div>
+        </div>
+        <div class="presets" id="datePresets">
+          <button class="chip active" onclick="applyPreset('curMonth', this)">Текущий месяц</button>
+          <button class="chip" onclick="applyPreset('today', this)">Сегодня</button>
+          <button class="chip" onclick="applyPreset('yesterday', this)">Вчера</button>
+          <button class="chip" onclick="applyPreset('prevMonth', this)">Прошлый месяц</button>
+        </div>
+        <div class="date-row">
+          <input type="date" id="startDate" onchange="onCustomDate()">
+          <input type="date" id="endDate" onchange="onCustomDate()">
+        </div>
+      </div>
+
+      <div class="container">
+        <div id="loader" class="loader">Считаем показатели...</div>
+
+        <!-- 1. ОБЗОР -->
+        <div id="tab-overview" class="tab-pane active">
+          <div class="kpi-grid" id="kpiGrid"></div>
+
+          <div class="acc-head" onclick="toggleAcc('accDaily', this)">
+            <div class="acc-left"><span>Динамика договоров и заявок</span></div>
+            <span class="acc-chev">▾</span>
+          </div>
+          <div class="acc-body" id="accDaily">
+            <div class="card" id="dailyChartBox"></div>
+          </div>
+
+          <div class="acc-head" onclick="toggleAcc('accStages', this)">
+            <div class="acc-left"><span>Распределение по стадиям</span></div>
+            <span class="acc-chev">▾</span>
+          </div>
+          <div class="acc-body" id="accStages">
+            <div class="card" id="stagesChartBox"></div>
+          </div>
+
+          <div class="section-title">
+            <span>🚩 Красные флаги</span>
+            <span class="badge" id="flagsBadge">0</span>
+          </div>
+          <div class="rf-grid" id="flagsSummary"></div>
+          <div class="acc-head collapsed" id="flagsAccHead" onclick="toggleAcc('accFlagsList', this)">
+            <div class="acc-left"><span id="flagsAccTitle">Список проблемных заявок (0 шт.)</span></div>
+            <span class="acc-chev">▾</span>
+          </div>
+          <div class="acc-body collapsed" id="accFlagsList">
+            <div class="presets" id="flagsFilterChips" style="padding-top:0;margin-bottom:8px;"></div>
+            <div class="card" id="flagsList"></div>
+          </div>
+        </div>
+
+        <!-- 2. КОМАНДЫ И АГЕНТЫ -->
+        <div id="tab-teams" class="tab-pane">
+          <div class="acc-head" onclick="toggleAcc('accTeamsList', this)">
+            <div class="acc-left"><span>Сводка по командам</span><span class="sb-head-meta" id="teamsCountLbl"></span></div>
+            <span class="acc-chev">▾</span>
+          </div>
+          <div class="acc-body" id="accTeamsList">
+            <div id="teamsList"></div>
+          </div>
+
+          <div class="acc-head" onclick="toggleAcc('accAgentsList', this)">
+            <div class="acc-left"><span>Рейтинг агентов</span><span class="sb-head-meta" id="agentsCountLbl"></span></div>
+            <span class="acc-chev">▾</span>
+          </div>
+          <div class="acc-body" id="accAgentsList">
+            <div id="agentsList"></div>
+          </div>
+        </div>
+
+        <!-- 3. СРЕЗЫ -->
+        <div id="tab-slices" class="tab-pane">
+          <div class="presets" id="sliceChips" style="padding-top: 0; margin-bottom: 10px;">
+            <button class="chip active" onclick="switchSlice('builder', this)">🎛 Конструктор</button>
+            <button class="chip" onclick="switchSlice('dispatchers', this)">👩‍💻 Диспетчеры</button>
+            <button class="chip" onclick="switchSlice('districts', this)">Районы</button>
+            <button class="chip" onclick="switchSlice('competitors', this)">Конкуренты</button>
+            <button class="chip" onclick="switchSlice('speed', this)">Скорость</button>
+            <button class="chip" onclick="switchSlice('sources', this)">Источники</button>
+            <button class="chip" onclick="switchSlice('deals', this)">Сделки</button>
+          </div>
+          <div id="sliceContent"></div>
+        </div>
+
+        <!-- 4. 1С (ЗАГЛУШКА) -->
+        <div id="tab-1c" class="tab-pane">
+          <div class="card" style="text-align: center; padding: 36px 20px;">
+            <div style="font-size: 38px; margin-bottom: 10px;">🧾</div>
+            <h3 style="margin: 0 0 8px;">Отчёт продаж 1С</h3>
+            <p style="font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0;">
+              Раздел находится в разработке (заглушка).<br>
+              Подключим после настройки отчёта в 1С: выручка, средний чек, гробы, катафалки и бригады.
+            </p>
+          </div>
+        </div>
+
+        <!-- 5. ЗАГРУЗКА CSV -->
+        <div id="tab-upload" class="tab-pane">
+          <div class="card">
+            <h3 style="margin: 0 0 6px; font-size: 15px;">Импорт выгрузки Битрикс24</h3>
+            <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.45;">
+              Выберите файл <b>deals.csv</b> (разделитель <code>;</code>). При импорте автоматически сохраняются только 17 аналитических колонок — пустые столбцы, ФИО умерших, адреса и комментарии отбрасываются.
+            </p>
+            <label style="font-size: 12px; color: var(--muted);">Режим загрузки:</label>
+            <select id="uploadMode">
+              <option value="upsert">Дозаписать и обновить по ID (сохранить историю)</option>
+              <option value="replace">Полная перезапись таблицы</option>
+            </select>
+            <label style="font-size: 12px; color: var(--muted); display: block; margin-top: 12px;">Кодировка:</label>
+            <select id="csvEncoding">
+              <option value="utf-8">UTF-8 (текущий формат выгрузки)</option>
+              <option value="windows-1251">Windows-1251 (альтернативный Битрикс24)</option>
+            </select>
+            <input type="file" id="csvFile" accept=".csv,text/csv">
+            <button class="btn" id="uploadBtn" onclick="uploadCsv()">Загрузить в базу</button>
+            <div id="uploadStatus" style="font-size: 12px; margin-top: 10px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" onclick="switchTab('overview', this)">
+      <span class="nav-icon">📈</span><span>Обзор</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('teams', this)">
+      <span class="nav-icon">👥</span><span>Команды</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('slices', this)">
+      <span class="nav-icon">🧭</span><span>Срезы</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('1c', this)">
+      <span class="nav-icon">🧾</span><span>1С</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('upload', this)">
+      <span class="nav-icon">⬆️</span><span>Загрузка</span>
+    </button>
+  </nav>
+
+  <script src="./app.js"></script>
+</body>
+</html>
