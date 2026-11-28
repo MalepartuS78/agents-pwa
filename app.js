@@ -1,4 +1,3 @@
-// ВСТАВЬТЕ СЮДА URL ВАШЕГО ВЕБ-ПРИЛОЖЕНИЯ GOOGLE APPS SCRIPT (заканчивается на /exec):
 const API_URL = 'https://script.google.com/macros/s/AKfycbzFNFaxOMjFoM1R4KE5WOkgcE0hHJcpeVxucL3ODGvTmyKPtSFx7qIB9vIFclHOCGTZ/exec';
 
 const TEAM_DISMISSED = 'Уволенные';
@@ -105,28 +104,50 @@ function closeIosModal() {
   document.getElementById('iosInstallModal').classList.remove('open');
 }
 
-/* ===== СЕТЕВЫЕ ЗАПРОСЫ К GOOGLE APPS SCRIPT API ===== */
+/* ===== СЕТЕВЫЕ ЗАПРОСЫ К GOOGLE APPS SCRIPT API (JSONP ДЛЯ GET + POST ДЛЯ ЗАПИСИ) ===== */
 function ensureApiConfigured() {
   if (!API_URL || API_URL.includes('ВСТАВЬТЕ_СЮДА')) {
     throw new Error('Укажите адрес вашего Web App Google Apps Script в константе API_URL в начале файла app.js');
   }
 }
 
-async function apiGetDashboard(pin, startStr, endStr) {
+function apiGetDashboard(pin, startStr, endStr) {
   ensureApiConfigured();
-  const qs = new URLSearchParams({
-    action: 'api',
-    pin: pin,
-    start: startStr || '',
-    end: endStr || '',
-    _t: String(Date.now())
+  return new Promise((resolve, reject) => {
+    const cbName = '__gasCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const script = document.createElement('script');
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('Таймаут ответа от Google Apps Script (15 сек)'));
+    }, 15000);
+
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+
+    window[cbName] = function(data) {
+      cleanup();
+      resolve(data);
+    };
+
+    const qs = new URLSearchParams({
+      action: 'api',
+      pin: pin,
+      start: startStr || '',
+      end: endStr || '',
+      callback: cbName,
+      _t: String(Date.now())
+    });
+
+    script.src = `${API_URL}?${qs.toString()}`;
+    script.onerror = function() {
+      cleanup();
+      reject(new Error('Не удалось загрузить скрипт Google Apps Script'));
+    };
+    document.head.appendChild(script);
   });
-  const resp = await fetch(`${API_URL}?${qs.toString()}`, {
-    method: 'GET',
-    redirect: 'follow'
-  });
-  if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  return await resp.json();
 }
 
 async function apiPostAction(payload) {
