@@ -408,7 +408,7 @@
       <div class="header">
         <div class="header-top">
           <div>
-            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v3.6</span></h1>
+            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v3.7</span></h1>
             <div class="period-sub" id="periodLabel">Загрузка данных...</div>
           </div>
           <div class="header-actions">
@@ -565,16 +565,9 @@
           <div id="sliceContent"></div>
         </div>
 
-        <!-- 4. 1С (ЗАГЛУШКА) -->
+        <!-- 4. 1С+ПАМЯТНИКИ -->
         <div id="tab-1c" class="tab-pane">
-          <div class="card" style="text-align: center; padding: 36px 20px;">
-            <div style="font-size: 38px; margin-bottom: 10px;">🧾</div>
-            <h3 style="margin: 0 0 8px;">Отчёт продаж 1С</h3>
-            <p style="font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0;">
-              Раздел находится в разработке (заглушка).<br>
-              Подключим после настройки отчёта в 1С: выручка, средний чек, гробы, катафалки и бригады.
-            </p>
-          </div>
+          <div id="monumentsContent"></div>
         </div>
 
         <!-- 5. ЗАГРУЗКА CSV -->
@@ -614,7 +607,7 @@
       <span class="nav-icon">🧭</span><span>Срезы</span>
     </button>
     <button class="nav-btn" onclick="switchTab('1c', this)">
-      <span class="nav-icon">🧾</span><span>1С</span>
+      <span class="nav-icon">🧾</span><span>1С+памятники</span>
     </button>
     <button class="nav-btn" onclick="switchTab('upload', this)">
       <span class="nav-icon">⬆️</span><span>Загрузка</span>
