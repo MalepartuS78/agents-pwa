@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agents-analytics-pwa-v10';
+const CACHE_NAME = 'agents-analytics-pwa-v11';
 const APP_SHELL = [
   './',
   './index.html',
