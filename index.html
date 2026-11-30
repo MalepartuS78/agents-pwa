@@ -321,6 +321,34 @@
       margin-top: 8px; padding: 8px 10px; border-radius: 8px;
       background: var(--card-alt); font-size: 11px; color: var(--text); line-height: 1.45;
     }
+    body.theme-light {
+      --bg: #f1f5f9; --card: #ffffff; --card-alt: #e2e8f0;
+      --text: #0f172a; --muted: #475569; --accent: #0284c7;
+      --green: #16a34a; --amber: #d97706; --red: #dc2626; --border: #cbd5e1;
+    }
+    body.theme-light .sidebar { background: #f8fafc; }
+    body.theme-light .sidebar-backdrop { background: rgba(15, 23, 42, 0.35); }
+    body.theme-light .header { background: rgba(248, 250, 252, 0.95); }
+    body.theme-light .sb-item { background: rgba(226, 232, 240, 0.65); }
+    body.theme-light .sb-item.nt-pill.checked { background: rgba(220, 38, 38, 0.14); border-color: rgba(220, 38, 38, 0.45); }
+    body.theme-light .ov-st-chip { background: rgba(220, 38, 38, 0.1); border-color: rgba(220, 38, 38, 0.35); color: #991b1b; }
+    body.theme-light .ov-st-chip.off { background: #e2e8f0; border-color: #cbd5e1; color: #475569; opacity: 0.85; }
+    body.theme-light .st-pill { background: rgba(15, 23, 42, 0.08); color: #0f172a; }
+    body.theme-light .st-pill.ok { background: rgba(22, 163, 74, 0.14); color: #15803d; }
+    body.theme-light .st-pill.lost { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+    body.theme-light .st-pill.nt { background: rgba(217, 119, 6, 0.15); color: #b45309; }
+    body.theme-light .duty-select.active-duty { background: rgba(2, 132, 199, 0.12); color: #0369a1; }
+    body.theme-light .chip.active { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+    body.theme-light .chip.install-btn { background: rgba(22, 163, 74, 0.12); border-color: rgba(22, 163, 74, 0.45); color: #15803d; }
+    body.theme-light .btn { color: #ffffff; }
+    body.theme-light .btn.success { color: #ffffff; }
+    body.theme-light .seg-btn.active { background: #0284c7; color: #ffffff; }
+    body.theme-light .roster-row { background: rgba(241, 245, 249, 0.85); }
+    body.theme-light .roster-row.unassigned { background: rgba(220, 38, 38, 0.08); }
+    body.theme-light .hm-wrap { background: #f8fafc; }
+    body.theme-light .ct-cell { background: #ffffff; color: #0f172a; }
+    body.theme-light .ct-cell.zero { color: #94a3b8; }
+    body.theme-light #ovDealsSection > div[style*="background:rgba(15,23,42"] { background: #f8fafc !important; }
   </style>
 </head>
 
@@ -446,12 +474,13 @@
       <div class="header">
         <div class="header-top">
           <div>
-            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v4.1</span></h1>
+            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v4.2</span></h1>
             <div class="period-sub" id="periodLabel">Загрузка данных...</div>
           </div>
           <div class="header-actions">
             <button class="chip install-btn" id="installPwaBtn" style="display:none;" onclick="onInstallPwaClick()">📲 Установить</button>
             <button class="chip" id="filterToggleBtn" onclick="toggleSidebar()">🎛 Фильтры<span class="filter-badge" id="activeFilterBadge" style="display:none;">0</span></button>
+            <button class="chip" id="themeToggleBtn" onclick="toggleTheme()" title="Переключить тему">☀️</button>
             <button class="chip" onclick="loadData()" title="Обновить">↻</button>
             <button class="chip" onclick="lockApp()" title="Заблокировать">🔒</button>
           </div>
