@@ -122,6 +122,19 @@
       flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text);
       padding: 6px 8px; border-radius: 8px; font-size: 12px;
     }
+    .duty-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; max-width: 640px;
+    }
+    @media (max-width: 560px) { .duty-row { grid-template-columns: 1fr; } }
+    .duty-field { display: flex; flex-direction: column; gap: 2px; }
+    .duty-lbl { font-size: 10px; color: var(--muted); font-weight: 600; }
+    .duty-select {
+      width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 9px; border-radius: 8px; font-size: 12px; margin-top: 0;
+    }
+    .duty-select.active-duty {
+      border-color: var(--accent); background: rgba(56, 189, 248, 0.12); color: #e0f2fe; font-weight: 600;
+    }
     .container { padding: 12px 14px; width: 100%; max-width: 1180px; margin: 0 auto; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
@@ -408,7 +421,7 @@
       <div class="header">
         <div class="header-top">
           <div>
-            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v3.9</span></h1>
+            <h1>Агентская Аналитика <span style="font-size:11px;font-weight:500;color:var(--muted);">v4.0</span></h1>
             <div class="period-sub" id="periodLabel">Загрузка данных...</div>
           </div>
           <div class="header-actions">
@@ -427,6 +440,20 @@
         <div class="date-row">
           <input type="date" id="startDate" onchange="onCustomDate()">
           <input type="date" id="endDate" onchange="onCustomDate()">
+        </div>
+        <div class="duty-row">
+          <div class="duty-field">
+            <span class="duty-lbl">🕒 Сутки дежурства (08:00 → 08:00)</span>
+            <select id="dutyDaySelect" class="duty-select" onchange="onDutyDayChange(this.value)">
+              <option value="">По датам (00:00 — 23:59)</option>
+            </select>
+          </div>
+          <div class="duty-field">
+            <span class="duty-lbl">🛡 Дежурная команда</span>
+            <select id="dutyTeamSelect" class="duty-select" onchange="onDutyTeamChange(this.value)">
+              <option value="ALL">Без дежурной команды (все)</option>
+            </select>
+          </div>
         </div>
       </div>
 
