@@ -1379,8 +1379,10 @@ function recomputeAndRenderAll() {
   renderOverviewDealsSection();
   renderGroups('teamsList', viewModel.teams, false);
   renderGroups('agentsList', viewModel.agents, true);
-  document.getElementById('teamsCountLbl').textContent = `${viewModel.teams.length} шт.`;
-  document.getElementById('agentsCountLbl').textContent = `${viewModel.agents.length} шт.`;
+  const teamsCountEl = document.getElementById('teamsCountLbl');
+if (teamsCountEl) teamsCountEl.textContent = `${viewModel.teams.length} к.`;
+const agentsCountEl = document.getElementById('agentsCountLbl');
+if (agentsCountEl) agentsCountEl.textContent = `${viewModel.agents.length} аг.`;
   renderMonumentsTab();
   renderSlice(activeSlice);
   if (window.LogistsModule) window.LogistsModule.refresh(false);
