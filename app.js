@@ -1383,6 +1383,7 @@ function recomputeAndRenderAll() {
   document.getElementById('agentsCountLbl').textContent = `${viewModel.agents.length} шт.`;
   renderMonumentsTab();
   renderSlice(activeSlice);
+  if (window.LogistsModule) window.LogistsModule.refresh(false);
 }
 
 /* ===== ПОДРОБНЫЕ ОТЧЁТЫ (EXCEL + КОМПАКТНЫЙ PDF С ВОДЯНЫМ ЗНАКОМ ЛОГОТИПА) ===== */
@@ -3433,7 +3434,13 @@ function renderSlice(name) {
     renderDealsList();
   }
 }
+let uploadSource = 'dispatcher';
 
+function setUploadSource(src, btn) {
+  uploadSource = src || 'dispatcher';
+  document.querySelectorAll('#uploadSourceSeg .seg-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
 /* ===== ЗАГРУЗКА CSV ЧЕРЕЗ POST API ===== */
 function uploadCsv() {
   const fileInput = document.getElementById('csvFile');
@@ -3451,12 +3458,14 @@ function uploadCsv() {
   const reader = new FileReader();
   reader.onload = async function(e) {
     try {
-      const res = await apiPostAction({
-        action: 'upload',
-        pin: savedPin,
-        csvText: e.target.result,
-        mode: mode
-      });
+   const res = uploadSource === 'logist' && window.LogistsModule
+        ? await window.LogistsModule.postLogistsCsv(e.target.result, mode)
+        : await apiPostAction({
+            action: 'upload',
+            pin: savedPin,
+            csvText: e.target.result,
+            mode: mode
+          });
       btn.disabled = false;
       if (!res || !res.ok) {
         status.innerHTML = `<span style="color:var(--red)">Ошибка: ${esc(res ? res.error : 'нет ответа')}</span>`;
