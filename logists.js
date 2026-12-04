@@ -1,4 +1,4 @@
-/* ===== МОДУЛЬ ЛОГИСТОВ И ПЕРЕКРЁСТНОЙ СВЕРКИ (logists.js) ===== */
+/* ===== МОДУЛЬ ЛОГИСТОВ И ПЕРЕКРЁСТНОЙ СВЕРКИ (logists.js, fetch) ===== */
 (function () {
   const state = {
     data: null,
@@ -35,58 +35,41 @@
       .replace(/"/g, '&quot;');
   }
 
-  function requestLogistsJsonp(startStr, endStr) {
-    return new Promise((resolve, reject) => {
-      const apiUrl = getApiUrl();
-      const pin = getPin();
-      if (!apiUrl) return reject(new Error('Не задан URL API Google Apps Script'));
-      if (!pin) return reject(new Error('Не задан PIN-код'));
+  async function requestLogistsFetch(startStr, endStr) {
+    const apiUrl = getApiUrl();
+    const pin = getPin();
+    if (!apiUrl) throw new Error('Не задан URL API Google Apps Script');
+    if (!pin) throw new Error('Не задан PIN-код');
 
-      const cbName = 'logistsCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+
+    try {
       const sep = apiUrl.indexOf('?') === -1 ? '?' : '&';
       const qs = new URLSearchParams({
         action: 'logists',
         pin: pin,
         start: startStr || '',
         end: endStr || '',
-        callback: cbName,
         _t: String(Date.now())
       });
-      const url = apiUrl + sep + qs.toString();
-      const script = document.createElement('script');
-      let finished = false;
-
-      const cleanup = () => {
-        if (script.parentNode) script.parentNode.removeChild(script);
-        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-      };
-
-      const timer = setTimeout(() => {
-        if (finished) return;
-        finished = true;
-        cleanup();
-        reject(new Error('Таймаут запроса данных логистов'));
-      }, 30000);
-
-      window[cbName] = function (payload) {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        cleanup();
-        resolve(payload);
-      };
-
-      script.src = url;
-      script.async = true;
-      script.onerror = function () {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        cleanup();
-        reject(new Error('Не удалось загрузить данные логистов из Apps Script'));
-      };
-      document.body.appendChild(script);
-    });
+      const resp = await fetch(apiUrl + sep + qs.toString(), {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal
+      });
+      if (!resp.ok) {
+        throw new Error('HTTP ' + resp.status);
+      }
+      return await resp.json();
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('Таймаут запроса данных логистов (30 сек)');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function refreshLogists(force) {
@@ -106,7 +89,7 @@
     state.error = '';
     renderLogistsPanel();
 
-    requestLogistsJsonp(pStart, pEnd)
+    requestLogistsFetch(pStart, pEnd)
       .then(res => {
         state.loading = false;
         if (!res || !res.ok) {
@@ -218,27 +201,24 @@
 
     const teamRows = agg.teams.map(t => `
       <tr>
-        <th class="hm-sticky">${escapeHtml(t.team)}</th>
-        <td class="ct-cell"><b>${t.total}</b></td>
-        <td class="ct-cell">${t.burial}</td>
-        <td class="ct-cell">${t.crem}</td>
-        <td class="ct-cell">${t.other}</td>
-        <td class="ct-cell">${t.carryover}</td>
-        <td class="ct-cell ${t.mismatch > 0 ? 'neg' : 'zero'}">${t.mismatch}</td>
+        <td><b>${escapeHtml(t.team)}</b></td>
+        <td class="r"><b>${t.total}</b></td>
+        <td class="r">${t.burial}</td>
+        <td class="r">${t.crem}</td>
+        <td class="r">${t.other}</td>
+        <td class="r">${t.carryover}</td>
+        <td class="r">${t.mismatch}</td>
       </tr>
     `).join('');
 
-    const agentRows = agg.agents.slice(0, 45).map(a => `
+    const agentRows = agg.agents.slice(0, 40).map(a => `
       <tr>
-        <th class="hm-sticky" title="${escapeHtml(a.agent)}">
-          ${escapeHtml(a.agent)}
-          <div style="font-size:10px;color:var(--muted);font-weight:400;">${escapeHtml(a.team)}</div>
-        </th>
-        <td class="ct-cell"><b>${a.total}</b></td>
-        <td class="ct-cell">${a.burial}</td>
-        <td class="ct-cell">${a.crem}</td>
-        <td class="ct-cell">${a.other}</td>
-        <td class="ct-cell">${a.carryover}</td>
+        <td><b>${escapeHtml(a.agent)}</b><div style="font-size:10px;color:var(--muted);">${escapeHtml(a.team)}</div></td>
+        <td class="r"><b>${a.total}</b></td>
+        <td class="r">${a.burial}</td>
+        <td class="r">${a.crem}</td>
+        <td class="r">${a.other}</td>
+        <td class="r">${a.carryover}</td>
       </tr>
     `).join('');
 
@@ -248,7 +228,7 @@
 
     const discHtml = filteredDisc.length
       ? filteredDisc.slice(0, 80).map(d => `
-          <div class="flag-item" style="padding:8px 0 8px 10px;border-bottom:1px solid var(--border);font-size:11px;">
+          <div class="flag-item" style="padding:8px 0;border-bottom:1px solid var(--border);font-size:11px;">
             <div><b>${escapeHtml(d.label)}</b> · <span style="color:var(--muted);">${escapeHtml(d.bYmd || '')}</span></div>
             <div>Агент: <b>${escapeHtml(d.agent)}</b> (${escapeHtml(d.team)}) · ${escapeHtml(d.title)}</div>
             <div style="color:var(--muted);">Логист: ${escapeHtml(d.logId)} · Диспетчер: ${escapeHtml(d.dispInfo)}</div>
@@ -263,14 +243,14 @@
             <div style="font-size:11px;color:var(--muted);">
               Период по дате захоронения: <b>${escapeHtml(state.data.period.start)} — ${escapeHtml(state.data.period.end)}</b> · Переходящих с прошл. мес.: <b>${agg.carryover}</b>
             </div>
-            <button class="btn secondary" style="padding:5px 10px;font-size:11px;width:auto;margin-top:0;" onclick="window.LogistsModule.refresh(true)">↻ Обновить сверку</button>
+            <button class="btn secondary" style="padding:5px 10px;font-size:11px;" onclick="window.LogistsModule.refresh(true)">↻ Обновить сверку</button>
           </div>
 
           <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;">
-            <div class="kpi-card"><div class="kpi-label">Мероприятий</div><div class="kpi-val">${agg.total}</div></div>
-            <div class="kpi-card"><div class="kpi-label">В землю</div><div class="kpi-val">${agg.burial}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Кремация / урна</div><div class="kpi-val">${agg.crem}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Расхождений</div><div class="kpi-val" style="color:${discrepancies.length ? 'var(--red)' : 'var(--green)'}">${discrepancies.length}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Мероприятий</div><div class="kpi-val">${agg.total}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">В землю</div><div class="kpi-val">${agg.burial}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Кремация / урна</div><div class="kpi-val">${agg.crem}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Расхождений</div><div class="kpi-val" style="color:${discrepancies.length ? 'var(--red)' : 'var(--green)'}">${discrepancies.length}</div></div>
           </div>
 
           <div style="font-size:11px;font-weight:700;margin-bottom:4px;">По командам</div>
@@ -291,7 +271,7 @@
             </table>
           </div>
 
-          <div style="font-size:11px;font-weight:700;margin-bottom:4px;">По агентам (мероприятия)</div>
+          <div style="font-size:11px;font-weight:700;margin-bottom:4px;">По агентам (сверка заявок и мероприятий)</div>
           <div class="hm-wrap" style="margin-bottom:10px;">
             <table class="hm-table">
               <thead>
@@ -326,23 +306,20 @@
     renderLogistsPanel();
   }
 
-  function postLogistsCsv(csvText, mode) {
-    return new Promise((resolve, reject) => {
-      const apiUrl = getApiUrl();
-      const pin = getPin();
-      if (!apiUrl) return reject(new Error('Не задан URL API Google Apps Script'));
-      if (!pin) return reject(new Error('Не задан PIN-код'));
+  async function postLogistsCsv(csvText, mode) {
+    const apiUrl = getApiUrl();
+    const pin = getPin();
+    if (!apiUrl) throw new Error('Не задан URL API Google Apps Script');
+    if (!pin) throw new Error('Не задан PIN-код');
 
-      fetch(apiUrl, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'uploadLogists', pin: pin, csvText: csvText, mode: mode || 'upsert' })
-      })
-        .then(r => r.json())
-        .then(resolve)
-        .catch(reject);
+    const resp = await fetch(apiUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'uploadLogists', pin: pin, csvText: csvText, mode: mode || 'upsert' })
     });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
   }
 
   window.LogistsModule = {
