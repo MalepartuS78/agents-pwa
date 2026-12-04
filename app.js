@@ -177,34 +177,18 @@ function fmtRuDateShort(ymdStr) {
   return `${p[2]}.${p[1]}.${p[0]}`;
 }
 
-function apiGetDashboard(pin, startStr, endStr) {
+async function apiGetDashboard(pin, startStr, endStr) {
   ensureApiConfigured();
-  return new Promise((resolve, reject) => {
-    const cbName = '__gasCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-    const script = document.createElement('script');
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error('Таймаут ответа от Google Apps Script (35 сек)'));
-    }, 35000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35000);
 
-    function cleanup() {
-      clearTimeout(timer);
-      delete window[cbName];
-      if (script.parentNode) script.parentNode.removeChild(script);
-    }
-
-    window[cbName] = function(data) {
-      cleanup();
-      resolve(data);
-    };
-
+  try {
     const dutyWin = getDutyWindowBounds(dutyDayYmd);
     const paramsObj = {
       action: 'api',
       pin: pin,
       start: startStr || '',
       end: endStr || '',
-      callback: cbName,
       _t: String(Date.now())
     };
     if (dutyWin) {
@@ -213,13 +197,24 @@ function apiGetDashboard(pin, startStr, endStr) {
     }
     const qs = new URLSearchParams(paramsObj);
 
-    script.src = `${API_URL}?${qs.toString()}`;
-    script.onerror = function() {
-      cleanup();
-      reject(new Error('Не удалось загрузить скрипт Google Apps Script'));
-    };
-    document.head.appendChild(script);
-  });
+    const resp = await fetch(`${API_URL}?${qs.toString()}`, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal
+    });
+
+    if (!resp.ok) {
+      throw new Error(`HTTP ошибка ${resp.status}`);
+    }
+    return await resp.json();
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error('Таймаут ответа от Google Apps Script (35 сек)');
+    }
+    throw new Error('Ошибка сети/сервера: ' + (err && err.message ? err.message : err));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function apiPostAction(payload) {
