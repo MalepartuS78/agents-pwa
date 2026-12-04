@@ -651,12 +651,13 @@
           </div>
 
           <div class="acc-head" onclick="toggleAcc('accAgentsList', this)">
-            <div class="acc-left"><span>Рейтинг агентов</span><span class="sb-head-meta" id="agentsCountLbl"></span></div>
+            <div class="acc-left"><span>Рейтинг агентов</span><span class="sb-head-meta" id="<input type="file"...>"></span></div>
             <span class="acc-chev">▾</span>
           </div>
           <div class="acc-body" id="accAgentsList">
             <div id="agentsList"></div>
           </div>
+          <div id="logistTeamsSection" style="margin-top:12px;"></div>
         </div>
 
         <!-- 3. СРЕЗЫ -->
@@ -685,6 +686,10 @@
             <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.45;">
               Выберите файл <b>deals.csv</b> (разделитель <code>;</code>). При импорте автоматически сохраняются 18 аналитических колонок (включая автоопределение признака <b>СВО</b>) — пустые столбцы, ФИО умерших, адреса и комментарии отбрасываются.
             </p>
+            <div class="seg-bar" id="uploadSourceSeg" style="margin-bottom:8px;">
+  <button type="button" class="seg-btn active" data-src="dispatcher" onclick="setUploadSource('dispatcher', this)">Диспетчер (сделки)</button>
+  <button type="button" class="seg-btn" data-src="logist" onclick="setUploadSource('logist', this)">Логисты (мероприятия)</button>
+</div>
             <label style="font-size: 12px; color: var(--muted);">Режим загрузки:</label>
             <select id="uploadMode">
               <option value="upsert">Дозаписать и обновить по ID (сохранить историю)</option>
@@ -723,5 +728,6 @@
   </nav>
 
   <script src="./app.js"></script>
+  <script src="logists.js"></script>
 </body>
 </html>
