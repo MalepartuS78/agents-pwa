@@ -1,9 +1,10 @@
-const CACHE_NAME = 'agents-analytics-pwa-v16';
+const CACHE_NAME = 'agents-analytics-pwa-v17';
 const APP_SHELL = [
   './',
   './index.html',
   './app.js',
   './logists.js',
+  './onec.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
