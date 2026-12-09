@@ -1359,11 +1359,11 @@ function buildOneCSummaryFromRaw(rawOneC, period) {
       .map(a => {
         const name = a.agent || a.name || 'БЕЗ АГЕНТА';
         const team = resolveTeamClient(name, a.team);
-        const totalSum = +(Number(a.totalSum ?? a.sum ?? 0) || 0).toFixed(2);
+        const totalSum = +(Number(a.totalSum ?? a.totalAmount ?? a.sum ?? 0) || 0).toFixed(2);
         const deceasedList = Array.isArray(a.deceasedList) ? a.deceasedList.map((dec, idx) => {
           const decName = dec.deceased || dec.name || `Умерший #${idx + 1}`;
           const isCrem = dec.isCremation !== undefined ? Boolean(dec.isCremation) : isOneCCremationClient(dec.cemetery);
-          const decSum = +(Number(dec.sum ?? dec.totalSum ?? 0) || 0).toFixed(2);
+          const decSum = +(Number(dec.sum ?? dec.totalSum ?? dec.totalAmount ?? 0) || 0).toFixed(2);
           const orders = Array.isArray(dec.orders) ? dec.orders : [];
           return {
             key: `${normKeyClient(name)}||${normKeyClient(decName)}||${idx}`,
