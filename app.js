@@ -3964,7 +3964,7 @@ function readXlsxFirstSheetRows(file) {
           return;
         }
         const ws = wb.Sheets[firstSheetName];
-        const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+        const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
         resolve(matrix || []);
       } catch (err) {
         reject(new Error('Ошибка чтения .xlsx: ' + (err && err.message ? err.message : err)));
