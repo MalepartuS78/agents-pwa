@@ -244,6 +244,31 @@
     .roster-row select { margin-top: 0; padding: 6px 8px; font-size: 12px; }
     .add-row-grid { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
 
+    /* ТАБЛИЦА И ДЕТАЛИЗАЦИЯ 1С */
+    .onec-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .onec-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .onec-table th, .onec-table td {
+      padding: 8px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle;
+    }
+    .onec-table th {
+      background: var(--card-alt); color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .onec-agent-row { cursor: pointer; transition: background 0.12s; }
+    .onec-agent-row:hover td { background: rgba(56, 189, 248, 0.08); }
+    .onec-detail-box {
+      margin-top: 8px; padding: 10px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border);
+    }
+    .onec-dec-item {
+      border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px;
+      margin-bottom: 6px; background: var(--card);
+    }
+    .onec-dec-item:last-child { margin-bottom: 0; }
+    .onec-dec-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
     .nav {
       position: fixed; bottom: 0; left: 0; right: 0;
       height: calc(64px + var(--safe-bottom));
@@ -345,6 +370,7 @@
     body.theme-light .seg-btn.active { background: #0284c7; color: #ffffff; }
     body.theme-light .roster-row { background: rgba(241, 245, 249, 0.85); }
     body.theme-light .roster-row.unassigned { background: rgba(220, 38, 38, 0.08); }
+    body.theme-light .onec-detail-box { background: #f8fafc; }
     body.theme-light .hm-wrap { background: #f8fafc; }
     body.theme-light .ct-cell { background: #ffffff; color: #0f172a; }
     body.theme-light .ct-cell.zero { color: #94a3b8; }
@@ -651,7 +677,7 @@
           </div>
 
           <div class="acc-head" onclick="toggleAcc('accAgentsList', this)">
-            <div class="acc-left"><span>Рейтинг агентов</span><span class="sb-head-meta" id="<input type="file"...>"></span></div>
+            <div class="acc-left"><span>Рейтинг агентов</span><span class="sb-head-meta" id="agentsCountLbl"></span></div>
             <span class="acc-chev">▾</span>
           </div>
           <div class="acc-body" id="accAgentsList">
@@ -677,30 +703,34 @@
         <!-- 4. 1С+ПАМЯТНИКИ -->
         <div id="tab-1c" class="tab-pane">
           <div id="monumentsContent"></div>
+          <div id="oneCOrdersSection" style="margin-top:12px;"></div>
         </div>
 
-        <!-- 5. ЗАГРУЗКА CSV -->
+        <!-- 5. ЗАГРУЗКА ДАННЫХ -->
         <div id="tab-upload" class="tab-pane">
           <div class="card">
-            <h3 style="margin: 0 0 6px; font-size: 15px;">Импорт выгрузки Битрикс24</h3>
-            <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.45;">
+            <h3 style="margin: 0 0 6px; font-size: 15px;">Импорт данных</h3>
+            <p id="uploadHint" style="font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.45;">
               Выберите файл <b>deals.csv</b> (разделитель <code>;</code>). При импорте автоматически сохраняются 18 аналитических колонок (включая автоопределение признака <b>СВО</b>) — пустые столбцы, ФИО умерших, адреса и комментарии отбрасываются.
             </p>
-            <div class="seg-bar" id="uploadSourceSeg" style="margin-bottom:8px;">
-  <button type="button" class="seg-btn active" data-src="dispatcher" onclick="setUploadSource('dispatcher', this)">Диспетчер (сделки)</button>
-  <button type="button" class="seg-btn" data-src="logist" onclick="setUploadSource('logist', this)">Логисты (мероприятия)</button>
-</div>
+            <div class="seg-bar cols-3" id="uploadSourceSeg" style="margin-bottom:8px;">
+              <button type="button" class="seg-btn active" data-src="dispatcher" onclick="setUploadSource('dispatcher', this)">Диспетчер (сделки)</button>
+              <button type="button" class="seg-btn" data-src="logist" onclick="setUploadSource('logist', this)">Логисты (мероприятия)</button>
+              <button type="button" class="seg-btn" data-src="onec" onclick="setUploadSource('onec', this)">1С (заказы)</button>
+            </div>
             <label style="font-size: 12px; color: var(--muted);">Режим загрузки:</label>
             <select id="uploadMode">
-              <option value="upsert">Дозаписать и обновить по ID (сохранить историю)</option>
+              <option value="upsert">Дозаписать и обновить по ID / ключу (сохранить историю)</option>
               <option value="replace">Полная перезапись таблицы</option>
             </select>
-            <label style="font-size: 12px; color: var(--muted); display: block; margin-top: 12px;">Кодировка:</label>
-            <select id="csvEncoding">
-              <option value="utf-8">UTF-8 (текущий формат выгрузки)</option>
-              <option value="windows-1251">Windows-1251 (альтернативный Битрикс24)</option>
-            </select>
-            <input type="file" id="csvFile" accept=".csv,text/csv">
+            <div id="csvEncodingWrap">
+              <label style="font-size: 12px; color: var(--muted); display: block; margin-top: 12px;">Кодировка:</label>
+              <select id="csvEncoding">
+                <option value="utf-8">UTF-8 (текущий формат выгрузки)</option>
+                <option value="windows-1251">Windows-1251 (альтернативный Битрикс24)</option>
+              </select>
+            </div>
+            <input type="file" id="csvFile" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
             <button class="btn" id="uploadBtn" onclick="uploadCsv()">Загрузить в базу</button>
             <div id="uploadStatus" style="font-size: 12px; margin-top: 10px;"></div>
           </div>
@@ -727,7 +757,9 @@
     </button>
   </nav>
 
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="./app.js"></script>
   <script src="logists.js"></script>
+  <script src="./onec.js"></script>
 </body>
 </html>
